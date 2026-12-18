@@ -718,7 +718,7 @@ CREATE POLICY "All access on announcement_banners" ON public.announcement_banner
                       <option value="ai-migration-factory-databricks-control-plane">
                         Databricks Migration Suite
                       </option>
-                      <option value="qlik-to-powerbi-migration">Qlik to Power BI Migration</option>
+                      <option value="qlik-to-powerbi-migration">QlikView to Power BI Migration</option>
                     </select>
                   </div>
                 </div>

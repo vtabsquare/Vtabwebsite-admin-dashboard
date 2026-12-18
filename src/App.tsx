@@ -5,9 +5,15 @@ import { AnalyticsDashboard } from './components/AnalyticsDashboard';
 import { IoTEditor } from './components/IoTEditor';
 import { DashboardsManager } from './components/DashboardsManager';
 import { BannersManager } from './components/BannersManager';
-import { FiveScreenArchitectureEditor } from './components/FiveScreenArchitectureEditor';
+import { StoryDetailEditor } from './components/StoryDetailEditor';
 import type { FiveScreenArchitectureData } from './types/architecture';
-import { createDefaultArchitectureTemplate } from './data/defaultArchitectureTemplate';
+import type { ProductStoryData } from './types/story';
+import {
+  createDefaultStoryTemplate,
+  LEGACY_EMBED_URLS,
+  LEGACY_VIDEO_URLS,
+  PREFILLED_PRODUCT_STORIES,
+} from './data/defaultStoryTemplates';
 import { 
   Wifi,
   LayoutDashboard, 
@@ -146,7 +152,7 @@ function App() {
   const [deletedCategories, setDeletedCategories] = useState<string[]>([]);
   const [deletedSubcategories, setDeletedSubcategories] = useState<string[]>([]);
 
-  // Unified Form State for all 3 tabs
+  // Unified Form State for all tabs
   const [formData, setFormData] = useState<{
     title: string;
     description: string;
@@ -161,24 +167,9 @@ function App() {
     embedUrl?: string;
     imageUrl?: string;
     techStack?: string;
-    challenge?: string;
-    approach?: string;
-    feature1Title?: string;
-    feature1Desc?: string;
-    feature2Title?: string;
-    feature2Desc?: string;
-    feature3Title?: string;
-    feature3Desc?: string;
-    benchmark1Val?: string;
-    benchmark1Label?: string;
-    benchmark1Desc?: string;
-    benchmark2Val?: string;
-    benchmark2Label?: string;
-    benchmark2Desc?: string;
-    benchmark3Val?: string;
-    benchmark3Label?: string;
-    benchmark3Desc?: string;
-    // 5-Screen Architecture Suite
+    // New Detail Page Story Data
+    storyData?: ProductStoryData;
+    // Preserved legacy fields (retained on save if already present)
     architectureData?: FiveScreenArchitectureData;
     // Innovations
     tagline?: string;
@@ -198,14 +189,14 @@ function App() {
   }>({
     title: '',
     description: '',
-    category: 'Analytics & BI',
+    category: 'Enterprise Automation',
     subcategory: '',
     impactMetric: '',
     featured: true,
     role: 'Enterprise Automation',
     status: 'In Development',
     videoUrl: '',
-      pptUrl: '',
+    pptUrl: '',
     embedUrl: '',
     imageUrl: ''
   });
@@ -374,10 +365,11 @@ function App() {
 
   const handleOpenNewModal = () => {
     setEditingId(null);
+    const defaultCat = activeTab === 'bi-dashboards' ? 'BI dashboards' : 'Enterprise Automation';
     setFormData({
       title: '',
       description: '',
-      category: activeTab === 'bi-dashboards' ? 'BI dashboards' : 'Enterprise Automation',
+      category: defaultCat,
       subcategory: '',
       impactMetric: '',
       featured: true,
@@ -387,26 +379,8 @@ function App() {
       pptUrl: '',
       embedUrl: '',
       imageUrl: '',
-      techStack: 'React, Node.js, Python, Supabase',
-      challenge: 'Legacy manual operations cause delays\nHigh operational cost without automation\nLacks real-time data visibility',
-      approach: '',
-      feature1Title: 'Real-time AI Processing',
-      feature1Desc: 'Processes data with sub-second latency.',
-      feature2Title: 'Automated Workflows',
-      feature2Desc: 'Eliminates repetitive tasks autonomously.',
-      feature3Title: 'Enterprise Integration',
-      feature3Desc: 'Connects seamlessly with existing ERP and databases.',
-      benchmark1Val: '< 15 ms',
-      benchmark1Label: 'API Query Latency',
-      benchmark1Desc: '99th percentile response time across distributed edge nodes.',
-      benchmark2Val: '99.99%',
-      benchmark2Label: 'System Uptime SLA',
-      benchmark2Desc: 'Multi-region active-active replication with automated failover.',
-      benchmark3Val: '10x',
-      benchmark3Label: 'Throughput Scaling',
-      benchmark3Desc: 'Auto-scaling worker pods handling burst data ingestion spikes.',
-      // 5-Screen Architecture Suite
-      architectureData: createDefaultArchitectureTemplate('', 'Enterprise Automation'),
+      techStack: defaultCat === 'BI dashboards' ? 'Power BI, SQL Server, Excel' : 'Web browsers, React, Node.js, Supabase',
+      storyData: createDefaultStoryTemplate('', defaultCat),
       // Innovations
       tagline: '',
       highlights: '',
@@ -429,78 +403,100 @@ function App() {
   const handleEdit = (item: any) => {
     setEditingId(item.id);
     if (activeTab === 'projects' || activeTab === 'bi-dashboards') {
-      const existingVideo = item.detailContent?.videoUrl || (item.demoSnippet as any)?.videoUrl || '';
       const detail: any = item.detailContent || item.demoSnippet || {};
-      const features: any[] = detail.features || item.keyFeatures || [
-        { title: 'Real-time AI Processing', description: 'Processes data with sub-second latency.' },
-        { title: 'Automated Workflows', description: 'Eliminates repetitive tasks autonomously.' },
-        { title: 'Enterprise Integration', description: 'Connects seamlessly with existing ERP and databases.' }
-      ];
-      const benchmarks: any[] = detail.benchmarks || [
-        { val: '< 15 ms', label: 'API Query Latency', desc: '99th percentile response time across distributed edge nodes.' },
-        { val: '99.99%', label: 'System Uptime SLA', desc: 'Multi-region active-active replication with automated failover.' },
-        { val: '10x', label: 'Throughput Scaling', desc: 'Auto-scaling worker pods handling burst data ingestion spikes.' }
-      ];
-      const techStackArr: string[] = item.techStack || item.tech_stack || ['React', 'Node.js', 'Python', 'Supabase'];
-      const challengeArr: string[] = detail.challenge || ['Legacy manual operations cause delays', 'High operational cost without automation'];
+      const existingVideo =
+        detail.videoUrl ||
+        (item.demoSnippet as any)?.videoUrl ||
+        LEGACY_VIDEO_URLS[item.id] ||
+        '';
+      const techStackArr: string[] = item.techStack || item.tech_stack || [];
+      const legacyFeatures: any[] = detail.features || [];
 
-      // 5-Screen Architecture Data
-      const architectureData: FiveScreenArchitectureData = detail.architectureData || {
-        topBadge: detail.topBadge || `${(item.title || 'PROJECT').toUpperCase()} SUITE · V2.4.1 PRODUCTION`,
-        eyebrow: detail.eyebrow || 'END-TO-END PIPELINE ARCHITECTURE',
-        pipelineHeadline: detail.pipelineHeadline || `Engineered for the complete ${(item.title || 'project').toLowerCase()} lifecycle.`,
-        pipelineDescription: detail.pipelineDescription || (item.shortDescription || item.short_description || ''),
-        pipelineStages: detail.pipelineStages || [],
-        capabilitiesHeadline: detail.capabilitiesHeadline || `Interactive ${(item.title || 'project').toLowerCase()} capabilities.`,
-        capabilitiesDescription: detail.capabilitiesDescription || '',
-        capabilities: detail.capabilities || [],
-        deepDiveHeadline: detail.deepDiveHeadline || 'Engineered layer by layer for security, compliance, and real-time speed.',
-        deepDiveDescription: detail.deepDiveDescription || '',
-        deepDiveLayers: detail.deepDiveLayers || [],
-        editionsHeadline: detail.editionsHeadline || 'Enterprise deployment options tailored to your infrastructure.',
-        editionsDescription: detail.editionsDescription || '',
-        editions: detail.editions || []
-      };
+      const prefilled = PREFILLED_PRODUCT_STORIES[item.id];
+      const fallbackTemplate = createDefaultStoryTemplate(item.title, item.category, {
+        shortDescription: item.shortDescription || item.short_description || '',
+        fullDescription: detail.approach || item.fullDescription || item.full_description || '',
+        imageUrl: item.imageUrl || item.image_url || '',
+        keyFeatures:
+          legacyFeatures.length > 0
+            ? legacyFeatures.map((f: any) => (typeof f === 'string' ? f : f.title)).filter(Boolean)
+            : item.keyFeatures || item.key_features || [],
+        techStack: techStackArr,
+      });
 
-      // If architecture stages are empty, pre-seed with default template
-      if (!architectureData.pipelineStages || architectureData.pipelineStages.length === 0) {
-        const seeded = createDefaultArchitectureTemplate(item.title, item.category);
-        architectureData.pipelineStages = seeded.pipelineStages;
-        architectureData.capabilities = seeded.capabilities;
-        architectureData.deepDiveLayers = seeded.deepDiveLayers;
-        architectureData.editions = seeded.editions;
+      if (legacyFeatures.length > 0 && !prefilled) {
+        fallbackTemplate.features = legacyFeatures.map((f: any) =>
+          typeof f === 'string'
+            ? { title: f, text: '' }
+            : { title: f.title || '', text: f.text || f.description || '', shot: f.shot }
+        );
       }
+
+      const baseStory: ProductStoryData = prefilled || fallbackTemplate;
+      const savedStory: ProductStoryData | undefined = detail.storyData;
+      const mergedStory: ProductStoryData = savedStory
+        ? {
+            ...baseStory,
+            ...savedStory,
+            about: savedStory.about && savedStory.about.length > 0 ? savedStory.about : baseStory.about,
+            madeFor: savedStory.madeFor && savedStory.madeFor.length > 0 ? savedStory.madeFor : baseStory.madeFor,
+            worksWith: savedStory.worksWith && savedStory.worksWith.length > 0 ? savedStory.worksWith : baseStory.worksWith,
+            features: savedStory.features && savedStory.features.length > 0 ? savedStory.features : baseStory.features,
+            steps: savedStory.steps && savedStory.steps.length > 0 ? savedStory.steps : baseStory.steps,
+            daily: savedStory.daily && savedStory.daily.length > 0 ? savedStory.daily : baseStory.daily,
+            savings: savedStory.savings && savedStory.savings.length > 0 ? savedStory.savings : baseStory.savings,
+            heroShot: savedStory.heroShot?.src ? savedStory.heroShot : baseStory.heroShot,
+            demoVideoUrl: savedStory.demoVideoUrl ?? detail.demoVideoUrl ?? baseStory.demoVideoUrl ?? '',
+          }
+        : {
+            ...baseStory,
+            demoVideoUrl: detail.demoVideoUrl || baseStory.demoVideoUrl || '',
+          };
+
+      const architectureData: FiveScreenArchitectureData | undefined =
+        detail.architectureData ||
+        (detail.pipelineStages?.length
+          ? {
+              topBadge: detail.topBadge,
+              eyebrow: detail.eyebrow,
+              pipelineHeadline: detail.pipelineHeadline,
+              pipelineDescription: detail.pipelineDescription,
+              pipelineStages: detail.pipelineStages,
+              capabilitiesHeadline: detail.capabilitiesHeadline,
+              capabilitiesDescription: detail.capabilitiesDescription,
+              capabilities: detail.capabilities,
+              deepDiveHeadline: detail.deepDiveHeadline,
+              deepDiveDescription: detail.deepDiveDescription,
+              deepDiveLayers: detail.deepDiveLayers,
+              editionsHeadline: detail.editionsHeadline,
+              editionsDescription: detail.editionsDescription,
+              editions: detail.editions,
+            }
+          : undefined);
 
       setFormData({
         title: item.title || '',
         description: item.shortDescription || item.short_description || '',
-        category: item.category || 'Analytics & BI',
+        category: item.category || 'Enterprise Automation',
         subcategory: item.subcategory || '',
         impactMetric: item.impactMetric || item.impact_metric || '',
         videoUrl: existingVideo,
         pptUrl: detail.pptUrl || item.pptUrl || '',
-        embedUrl: detail.embedUrl || (item.demoSnippet as any)?.embedUrl || item.embedUrl || item.embed_url || '',
-        techStack: techStackArr.join(', '),
-        challenge: challengeArr.join('\n'),
-        approach: detail.approach || item.fullDescription || item.full_description || '',
-        feature1Title: typeof features[0] === 'string' ? features[0] : (features[0]?.title || ''),
-        feature1Desc: typeof features[0] === 'string' ? '' : (features[0]?.description || ''),
-        feature2Title: typeof features[1] === 'string' ? features[1] : (features[1]?.title || ''),
-        feature2Desc: typeof features[1] === 'string' ? '' : (features[1]?.description || ''),
-        feature3Title: typeof features[2] === 'string' ? features[2] : (features[2]?.title || ''),
-        feature3Desc: typeof features[2] === 'string' ? '' : (features[2]?.description || ''),
-        benchmark1Val: benchmarks[0]?.val || '< 15 ms',
-        benchmark1Label: benchmarks[0]?.label || 'API Query Latency',
-        benchmark1Desc: benchmarks[0]?.desc || '',
-        benchmark2Val: benchmarks[1]?.val || '99.99%',
-        benchmark2Label: benchmarks[1]?.label || 'System Uptime SLA',
-        benchmark2Desc: benchmarks[1]?.desc || '',
-        benchmark3Val: benchmarks[2]?.val || '10x',
-        benchmark3Label: benchmarks[2]?.label || 'Throughput Scaling',
-        benchmark3Desc: benchmarks[2]?.desc || '',
+        embedUrl:
+          detail.embedUrl ||
+          (item.demoSnippet as any)?.embedUrl ||
+          item.embedUrl ||
+          item.embed_url ||
+          LEGACY_EMBED_URLS[item.id] ||
+          '',
+        techStack: (mergedStory.worksWith && mergedStory.worksWith.length > 0
+          ? mergedStory.worksWith
+          : techStackArr
+        ).join(', '),
         featured: item.featured ?? true,
         imageUrl: item.imageUrl || item.image_url || '',
-        architectureData
+        storyData: mergedStory,
+        architectureData,
       });
     } else if (activeTab === 'employees') {
       const capArr: string[] = Array.isArray(item.capabilities) ? item.capabilities : (typeof item.capabilities === 'string' ? JSON.parse(item.capabilities || '[]') : []);
@@ -574,6 +570,23 @@ function App() {
     setIsUploading(false);
   };
 
+  const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploading(true);
+    const fileName = `videos/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
+    const { data, error } = await supabase.storage.from('product-media').upload(fileName, file);
+
+    if (error) {
+      alert('Video upload failed: ' + error.message);
+    } else if (data) {
+      const { data: { publicUrl } } = supabase.storage.from('product-media').getPublicUrl(data.path);
+      setFormData({ ...formData, videoUrl: publicUrl });
+    }
+    setIsUploading(false);
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const id = editingId || (formData.title?.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'new-item');
@@ -583,21 +596,21 @@ function App() {
 
     if (activeTab === 'projects' || activeTab === 'bi-dashboards') {
       table = 'products';
-      const techStackArr = formData.techStack ? formData.techStack.split(',').map(s => s.trim()).filter(Boolean) : ['React', 'Node.js', 'Python', 'Supabase'];
-      const challengeArr = formData.challenge ? formData.challenge.split('\n').map(s => s.trim()).filter(Boolean) : ['Legacy manual operations cause delays', 'High operational cost without automation'];
-      const approachStr = formData.approach || formData.description;
-      const featArr = [
-        { title: formData.feature1Title || 'Real-time AI Processing', description: formData.feature1Desc || 'Processes data with sub-second latency.' },
-        { title: formData.feature2Title || 'Automated Workflows', description: formData.feature2Desc || 'Eliminates repetitive tasks autonomously.' },
-        { title: formData.feature3Title || 'Enterprise Integration', description: formData.feature3Desc || 'Connects seamlessly with existing ERP and databases.' }
-      ];
-      const bmArr = [
-        { val: formData.benchmark1Val || '< 15 ms', label: formData.benchmark1Label || 'API Query Latency', desc: formData.benchmark1Desc || '99th percentile response time across distributed edge nodes.' },
-        { val: formData.benchmark2Val || '99.99%', label: formData.benchmark2Label || 'System Uptime SLA', desc: formData.benchmark2Desc || 'Multi-region active-active replication with automated failover.' },
-        { val: formData.benchmark3Val || '10x', label: formData.benchmark3Label || 'Throughput Scaling', desc: formData.benchmark3Desc || 'Auto-scaling worker pods handling burst data ingestion spikes.' }
-      ];
-
-      const arch = formData.architectureData || createDefaultArchitectureTemplate(formData.title || '', formData.category || '');
+      const story = formData.storyData || createDefaultStoryTemplate(formData.title || '', formData.category || '');
+      const techStackArr =
+        story.worksWith && story.worksWith.length > 0
+          ? story.worksWith
+          : formData.techStack
+          ? formData.techStack.split(',').map(s => s.trim()).filter(Boolean)
+          : ['Web browsers', 'React', 'Node.js'];
+      const approachStr = (story.about && story.about.filter(Boolean).join('\n\n')) || formData.description;
+      const featArr = (story.features || [])
+        .filter(f => f.title?.trim())
+        .map(f => ({
+          title: f.title.trim(),
+          description: f.text?.trim() || '',
+          ...(f.shot?.src ? { shot: f.shot } : {}),
+        }));
 
       payload = {
         title: formData.title,
@@ -615,29 +628,27 @@ function App() {
         demo_snippet: {
           type: 'detailContent',
           videoUrl: formData.videoUrl || '',
+          demoVideoUrl: story.demoVideoUrl || '',
           pptUrl: formData.pptUrl || '',
           embedUrl: formData.embedUrl || '',
           approach: approachStr,
-          challenge: challengeArr,
           features: featArr,
-          benchmarks: bmArr,
           impact: [formData.impactMetric || '10x Faster Operations', '99.9% Uptime Reliability'],
-          // 5-Screen Architecture Suite Fields
-          architectureData: arch,
-          topBadge: arch.topBadge,
-          eyebrow: arch.eyebrow,
-          pipelineHeadline: arch.pipelineHeadline,
-          pipelineDescription: arch.pipelineDescription,
-          pipelineStages: arch.pipelineStages,
-          capabilitiesHeadline: arch.capabilitiesHeadline,
-          capabilitiesDescription: arch.capabilitiesDescription,
-          capabilities: arch.capabilities,
-          deepDiveHeadline: arch.deepDiveHeadline,
-          deepDiveDescription: arch.deepDiveDescription,
-          deepDiveLayers: arch.deepDiveLayers,
-          editionsHeadline: arch.editionsHeadline,
-          editionsDescription: arch.editionsDescription,
-          editions: arch.editions
+          storyData: {
+            ...story,
+            heroShot: story.heroShot?.src
+              ? story.heroShot
+              : formData.imageUrl
+              ? {
+                  src: formData.imageUrl,
+                  alt: story.heroShot?.alt || `${formData.title} preview`,
+                  note: story.heroShot?.note || '',
+                  sample: story.heroShot?.sample,
+                  film: story.heroShot?.film,
+                }
+              : undefined,
+          },
+          ...(formData.architectureData ? { architectureData: formData.architectureData } : {}),
         }
       };
       if (!editingId) payload.id = id;
@@ -1303,7 +1314,7 @@ function App() {
                         value={formData.category || ''}
                         onChange={val => setFormData({...formData, category: val})}
                         options={Array.from(new Set([
-                          'Analytics & BI', 'Enterprise Automation', 'Database & Migration', 'AI Vision & Construction', 'Logistics', 'Healthcare',
+                          'BI dashboards', 'Analytics & BI', 'Enterprise Automation', 'Database & Migration', 'AI Vision & Construction', 'Logistics', 'Healthcare',
                           ...customCategories,
                           ...projects.map(p => p.category).filter(Boolean)
                         ])).filter(c => !deletedCategories.includes(c as string)) as string[]}
@@ -1453,21 +1464,54 @@ function App() {
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
                       <Video className="w-4 h-4 text-blue-600" />
-                      Project Demo Video (YouTube Embed Link)
+                      Hero / Report Video (YouTube Link or MP4)
                     </label>
 
                     <div>
                       <input 
                         type="text" 
                         value={formData.videoUrl || ''}
-                        onChange={e => setFormData({...formData, videoUrl: e.target.value})}
+                        onChange={e => {
+                          const raw = e.target.value;
+                          const iframeSrc = raw.match(/<iframe[^>]+src=["']([^"']+)["']/i)?.[1];
+                          setFormData({...formData, videoUrl: iframeSrc || raw});
+                        }}
                         className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none text-xs font-mono transition-all placeholder:text-slate-400"
-                        placeholder="Paste YouTube link (https://www.youtube.com/watch?v=... or https://youtu.be/...)"
+                        placeholder="Paste YouTube link (https://youtu.be/...) or MP4 URL (/media/...)"
                       />
                     </div>
 
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-slate-400 font-medium">OR</span>
+                      <label className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-white border border-dashed border-slate-300 hover:border-blue-500 rounded-lg text-xs font-semibold text-slate-600 hover:text-blue-600 cursor-pointer transition-all">
+                        {isUploading ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+                            <span>Uploading to Storage...</span>
+                          </>
+                        ) : formData.videoUrl ? (
+                          <>
+                            <CheckCircle2 className="w-4 h-4 text-green-500" />
+                            <span className="truncate max-w-[220px]">Video Attached</span>
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="w-4 h-4" />
+                            <span>Upload MP4 Video</span>
+                          </>
+                        )}
+                        <input
+                          type="file"
+                          accept="video/mp4,video/webm"
+                          onChange={handleVideoUpload}
+                          disabled={isUploading}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+
                     <p className="text-[11px] text-slate-500">
-                      Paste an unlisted YouTube video URL. Videos stream directly from YouTube with zero Supabase bandwidth usage.
+                      Paste an unlisted YouTube URL (zero bandwidth) or upload a compressed MP4 video.
                     </p>
                   </div>
 
@@ -1530,7 +1574,7 @@ function App() {
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500 leading-relaxed">
-                      Drop any live app or dashboard URL (e.g. Render, Streamlit, PowerBI, Grafana, custom web app) to automatically display an interactive live iframe container right below the hero section on this project's respective page.
+                      Drop any live app or dashboard URL (e.g. Render, Streamlit, PowerBI, VTAB Reporting, custom web app) to display an interactive live iframe container on this project's detail page.
                     </p>
                     <div>
                       <input 
@@ -1542,19 +1586,32 @@ function App() {
                       />
                     </div>
                     {formData.embedUrl && (
-                      <div className="flex items-center gap-2 text-[11px] text-emerald-600 font-semibold bg-emerald-50/80 p-2.5 rounded-lg border border-emerald-200">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                        <span className="truncate">Active Live Embed: {formData.embedUrl}</span>
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-emerald-600 font-semibold bg-emerald-50/80 p-2.5 rounded-lg border border-emerald-200">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                          <span className="truncate">Active Live Embed: {formData.embedUrl}</span>
+                        </div>
+                        <a
+                          href={formData.embedUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="shrink-0 underline hover:text-emerald-800"
+                        >
+                          Open
+                        </a>
                       </div>
                     )}
                   </div>
 
-                  {/* 5-Screen Architecture Presentation Suite Component */}
-                  <FiveScreenArchitectureEditor
-                    data={formData.architectureData || createDefaultArchitectureTemplate(formData.title || '', formData.category || '')}
-                    onChange={arch => setFormData({ ...formData, architectureData: arch })}
+                  {/* New Website Detail Page Story Editor */}
+                  <StoryDetailEditor
+                    data={formData.storyData || createDefaultStoryTemplate(formData.title || '', formData.category || '')}
+                    onChange={storyData => setFormData({ ...formData, storyData })}
                     projectTitle={formData.title || ''}
                     projectCategory={formData.category || ''}
+                    shortDescription={formData.description}
+                    imageUrl={formData.imageUrl}
+                    isBiDashboard={activeTab === 'bi-dashboards' || (formData.category || '').toLowerCase().includes('bi dashboard')}
                   />
                 </>
               )}
