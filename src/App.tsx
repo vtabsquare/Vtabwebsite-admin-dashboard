@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from './lib/supabaseClient';
 import type { Product } from './types';
 import { AnalyticsDashboard } from './components/AnalyticsDashboard';
+import { SeoIntelligence } from './components/SeoIntelligence';
 import { IoTEditor } from './components/IoTEditor';
 import { DashboardsManager } from './components/DashboardsManager';
 import { BannersManager } from './components/BannersManager';
@@ -133,7 +134,7 @@ const CustomDropdown = ({
 function App() {
   const [session, setSession] = useState<any>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'projects' | 'bi-dashboards' | 'employees' | 'innovations' | 'leads' | 'analytics' | 'careers' | 'iot' | 'dashboards' | 'banners'>('projects');
+  const [activeTab, setActiveTab] = useState<'projects' | 'bi-dashboards' | 'employees' | 'innovations' | 'leads' | 'analytics' | 'careers' | 'iot' | 'dashboards' | 'banners' | 'seo'>('projects');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   
   const [projects, setProjects] = useState<Product[]>([]);
@@ -713,6 +714,11 @@ function App() {
   };
 
   const handleLogout = async () => {
+    // The SEO backend uses a short-lived, path-scoped HttpOnly session.
+    // Clear it before signing out; an unavailable backend must not block logout.
+    if (import.meta.env.VITE_SEO_NATIVE_ENABLED === 'true') {
+      try { await fetch('/seo-intelligence/session', { method: 'DELETE', credentials: 'same-origin', headers: { 'X-VTAB-Request': '1' }, signal: AbortSignal.timeout(3000) }); } catch { /* Session also expires automatically. */ }
+    }
     await supabase.auth.signOut();
   };
 
@@ -757,7 +763,7 @@ function App() {
           </button>
         </div>
         
-        <nav className="flex-1 px-4 space-y-2 mt-4">
+        <nav className="flex-1 min-h-0 overflow-y-auto px-4 space-y-2 mt-4">
           <button 
             onClick={() => { setActiveTab('projects'); setSidebarOpen(false); }}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors cursor-pointer ${
@@ -852,6 +858,16 @@ function App() {
             <span>Visitors</span>
             <span className="ml-auto text-[10px] font-bold bg-blue-500 text-white rounded-full px-2 py-0.5">LIVE</span>
           </button>
+          <button
+            type="button"
+            aria-current={activeTab === 'seo' ? 'page' : undefined}
+            onClick={() => { setIsModalOpen(false); setActiveTab('seo'); setSidebarOpen(false); }}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors cursor-pointer ${
+              activeTab === 'seo' ? 'bg-blue-600/10 text-blue-400' : 'hover:bg-slate-800/50 hover:text-white'
+            }`}
+          >
+            <TrendingUp className="w-5 h-5" /> SEO Intelligence
+          </button>
         </nav>
 
         <div className="p-4 mt-auto border-t border-slate-800">
@@ -880,10 +896,12 @@ function App() {
               </button>
               <div>
                 <h1 className="text-lg sm:text-2xl font-bold text-slate-900 tracking-tight leading-tight">
-                  {activeTab === 'banners' ? 'Hero Announcement Banners' : activeTab === 'dashboards' ? 'Live Interactive Dashboards' : activeTab === 'bi-dashboards' ? 'BI Dashboards Directory' : activeTab === 'projects' ? 'Applications Directory' : activeTab === 'leads' ? 'Leads & Inquiries' : activeTab === 'analytics' ? 'Visitor Analytics' : `${activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} Directory`}
+                  {activeTab === 'seo' ? 'SEO Intelligence' : activeTab === 'banners' ? 'Hero Announcement Banners' : activeTab === 'dashboards' ? 'Live Interactive Dashboards' : activeTab === 'bi-dashboards' ? 'BI Dashboards Directory' : activeTab === 'projects' ? 'Applications Directory' : activeTab === 'leads' ? 'Leads & Inquiries' : activeTab === 'analytics' ? 'Visitor Analytics' : `${activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} Directory`}
                 </h1>
                 <p className="text-xs sm:text-sm text-slate-500 font-medium hidden sm:block">
-                  {activeTab === 'banners'
+                  {activeTab === 'seo'
+                    ? 'Search performance and technical health for www.vtabsquare.com'
+                    : activeTab === 'banners'
                     ? 'Customize the neon glowing announcement banners rotated on the company website'
                     : activeTab === 'leads' 
                     ? `${leads.length} total leads — demo bookings & newsletter subscribers`
@@ -899,7 +917,7 @@ function App() {
               </div>
             </div>
             {/* Add button - always visible on right */}
-            {activeTab !== 'leads' && activeTab !== 'analytics' && activeTab !== 'iot' && activeTab !== 'dashboards' && activeTab !== 'banners' && (
+            {activeTab !== 'leads' && activeTab !== 'analytics' && activeTab !== 'iot' && activeTab !== 'dashboards' && activeTab !== 'banners' && activeTab !== 'seo' && (
               <button 
                 onClick={handleOpenNewModal}
                 className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl text-sm font-semibold shadow-md shadow-blue-600/20 hover:shadow-lg hover:shadow-blue-600/30 transition-all active:scale-95 cursor-pointer"
@@ -923,7 +941,7 @@ function App() {
             )}
           </div>
           {/* Search bar - hidden on analytics, iot, dashboards, and banners tabs */}
-          {activeTab !== 'analytics' && activeTab !== 'iot' && activeTab !== 'dashboards' && activeTab !== 'banners' && (
+          {activeTab !== 'analytics' && activeTab !== 'iot' && activeTab !== 'dashboards' && activeTab !== 'banners' && activeTab !== 'seo' && (
           <div className="px-4 sm:px-8 pb-3">
             <div className="relative">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -961,6 +979,11 @@ function App() {
           {/* Analytics View */}
           {activeTab === 'analytics' && (
             <AnalyticsDashboard />
+          )}
+
+          {/* Dedicated authenticated SEO workspace; server validates its own access. */}
+          {activeTab === 'seo' && (
+            <SeoIntelligence accessToken={session.access_token} />
           )}
 
           {/* Leads View */}
@@ -1088,7 +1111,7 @@ function App() {
           )}
 
           {/* Projects / Employees / Innovations Table */}
-          {activeTab !== 'leads' && (
+          {activeTab !== 'leads' && activeTab !== 'seo' && (
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
             <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[500px]">
@@ -1825,3 +1848,4 @@ function App() {
 }
 
 export default App;
+
